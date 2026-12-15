@@ -80,6 +80,15 @@ table.lb tr.me{background:rgba(255,216,74,.15)}
 #logo{font-size:min(16vw,92px);font-weight:900;letter-spacing:2px;color:#ffd84a;text-shadow:0 6px 0 #b35c00,0 10px 30px rgba(0,0,0,.6);line-height:1}
 #logo span{color:#7fd4ff;text-shadow:0 6px 0 #17608c,0 10px 30px rgba(0,0,0,.6)}
 #start p{opacity:.85;font-size:16px;max-width:420px}
+#loginBox{width:min(330px,92vw);padding:16px 18px;text-align:left;display:flex;flex-direction:column;gap:6px}
+#loginBox label{font-weight:800;font-size:14px;margin-top:4px}
+#loginBox input.name{width:100%;text-align:left}
+#loginBox .btn{font-size:22px;padding:12px;margin-top:10px}
+#loginBox .note{font-size:12px;opacity:.75;margin-top:6px}
+#lmsg{min-height:18px;font-size:14px;font-weight:800;color:#ff8a8a}
+#lmsg.ok{color:#8ff09b}
+#who{font-size:12px;opacity:.85;margin-top:4px;display:flex;gap:8px;align-items:center}
+#who button{pointer-events:auto;cursor:pointer;background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:2px 8px;font:inherit;font-size:11px;font-weight:700}
 input.name{pointer-events:auto;font:inherit;font-size:18px;font-weight:700;padding:10px 14px;border-radius:12px;border:2px solid #7fd4ff;background:rgba(0,0,0,.4);color:#fff;text-align:center;width:240px;user-select:text;-webkit-user-select:text}
 @media (max-width:640px){#topR{left:8px;right:8px;justify-content:center;max-width:none;gap:6px}#topL{top:100px;left:8px;min-width:0;padding:8px 10px}#coins{font-size:20px}.btn{font-size:13px;padding:8px 10px}.icon{padding:7px 9px;font-size:14px}#hint{font-size:15px;bottom:30px;white-space:normal;width:90vw}#power{bottom:70px;width:70vw}#reel{right:4%}#bang{font-size:40px}#toast{top:232px;font-size:14px}#mm{top:100px;right:8px;width:96px;height:96px}}
 </style>
@@ -90,6 +99,7 @@ input.name{pointer-events:auto;font:inherit;font-size:18px;font-weight:700;paddi
     <div id="coins">🪙 0</div>
     <div id="placeName">Pine Lake</div>
     <div id="gear"></div>
+    <div id="who"></div>
     <div id="coolRow"><div><div id="coolerTxt">🧊 0/5</div><div id="coolerVal">worth 🪙 0</div></div><button class="btn green" id="sellBtn">SELL</button></div>
   </div>
   <div id="topR">
@@ -135,16 +145,22 @@ input.name{pointer-events:auto;font:inherit;font-size:18px;font-weight:700;paddi
 <div id="start">
   <div id="logo">REEL <span>RUSH</span></div>
   <p>Drive your boat, hunt fish shadows and bubbling hot spots, and beat the boss fish hiding in every place. 28 fish to find. Can you land a Legendary?</p>
-  <input class="name" id="nameIn" maxlength="16" placeholder="Your name">
-  <button class="btn" id="playBtn" style="font-size:22px;padding:14px 40px">🎣 PLAY</button>
+  <div id="loginBox" class="panel">
+    <div id="lmsg" role="alert"></div>
+    <label for="lu">Username</label><input class="name" id="lu" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off">
+    <label for="lp">PIN</label><input class="name" id="lp" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="4 to 6 digits">
+    <button class="btn" id="playBtn">🎣 PLAY</button>
+    <p class="note">Same account as Highway Rush. New here? Pick a username and PIN to make one. Works on any device.</p>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
 // ---------- Online leaderboard (Supabase) ----------
-const LB_URL = '';   // e.g. https://xxxx.supabase.co
-const LB_KEY = '';   // publishable / anon key
+// Same Supabase project and accounts as Highway Rush
+const SB={url:'https://falyudhwaqusuqhevdtn.supabase.co',key:'sb_publishable_Ozsdj3m9Rs3Nm_woORm2_w_mxHJVWvJ'};
+async function rpc(fn,args,keep){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify(args),keepalive:!!keep});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
 
 // ---------- Data ----------
 const RAR=[
@@ -194,12 +210,19 @@ const COOLERS=[
 const BOSS_COOLDOWN=3*60*1000;
 
 // ---------- Save ----------
-const SAVE_KEY='reelrush_save_v1';
-let S={coins:0,earned:0,rod:0,bait:0,cool:0,place:0,unlocked:[true,false,false,false],book:{},cooler:[],name:'',id:'',best:{w:0,fish:''},mute:false,tut:true,bosses:{},bossNext:{}};
-try{const raw=localStorage.getItem(SAVE_KEY); if(raw) S=Object.assign(S,JSON.parse(raw));}catch(e){}
-if(!S.id) S.id=(crypto.randomUUID?crypto.randomUUID():('p'+Date.now()+Math.random().toString(16).slice(2)));
-S.bosses=S.bosses||{};S.bossNext=S.bossNext||{};
-function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+const FRESH=()=>({coins:0,earned:0,rod:0,bait:0,cool:0,place:0,unlocked:[true,false,false,false],book:{},cooler:[],name:'',best:{w:0,fish:''},mute:false,tut:true,bosses:{},bossNext:{}});
+function norm(s){const o=Object.assign(FRESH(),s||{});if(!Array.isArray(o.unlocked)||o.unlocked.length<4)o.unlocked=[true,false,false,false];o.unlocked[0]=true;
+ for(const k of['book','bosses','bossNext'])if(!o[k]||typeof o[k]!=='object')o[k]={};if(!Array.isArray(o.cooler))o.cooler=[];if(!o.best||typeof o.best!=='object')o.best={w:0,fish:''};
+ o.place=Math.max(0,Math.min(3,o.place|0));if(!o.unlocked[o.place])o.place=0;return o;}
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let S=FRESH(),user=null,pin=null,cloud=false,pushT=null;
+const localKey=()=>'reelrush_u_'+String(user||'').toLowerCase();
+function save(){if(user)lsSet(localKey(),S);if(cloud){clearTimeout(pushT);pushT=setTimeout(()=>pushNow(),1500);}}
+function pushNow(keep){clearTimeout(pushT);pushT=null;if(!cloud||!user||!pin)return;
+ rpc('rr_save',{p_name:user,p_pin:pin,p_save:S,p_best_weight:S.best.w||0,p_best_fish:S.best.fish||null,p_coins:Math.floor(S.earned),p_found:Object.keys(S.book).length},keep).catch(()=>{});}
+addEventListener('pagehide',()=>{if(pushT)pushNow(true);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&pushT)pushNow(true);});
 
 // ---------- Sound ----------
 let AC=null;
@@ -531,13 +554,12 @@ function showCard(){
  $('cardName').textContent=f.name;
  $('cardStats').innerHTML=`⚖️ ${fmtW(f.w)} &nbsp; 🪙 ${fmt(f.v)}${newBest?'<br><b style="color:#ffd84a">🏆 Your biggest catch ever!</b>':''}`;
  el.card.style.borderColor=f.boss?'#ff5a5a':RAR[f.r].c;el.card.classList.remove('hidden');G.st='card';
- if(newBest)pushScore();
 }
 $('cardOk').onclick=()=>{el.card.classList.add('hidden');G.st='idle';setHint(S.cooler.length>=cap()?'Cooler full! Hit SELL.':IDLE_HINT());};
 function lose(msg){el.reel.classList.add('hidden');el.mm.classList.remove('hidden');el.bang.classList.add('hidden');G.st='idle';SND.lose();toast(msg);setHint(IDLE_HINT());}
 $('sellBtn').onclick=()=>{
  if(!S.cooler.length)return;audio();const v=coolerValue();const n=S.cooler.length;
- S.coins+=v;S.earned+=v;S.cooler=[];save();refreshHUD();SND.coin();toast(`💰 Sold ${n} fish for 🪙 ${fmt(v)}!`);pushScore();
+ S.coins+=v;S.earned+=v;S.cooler=[];save();refreshHUD();SND.coin();toast(`💰 Sold ${n} fish for 🪙 ${fmt(v)}!`);
 };
 $('muteBtn').onclick=()=>{S.mute=!S.mute;save();refreshHUD();};
 
@@ -611,15 +633,13 @@ function renderModal(){
    S.coins-=PLACES[i].cost;S.unlocked[i]=true;save();SND.buy();travel(i);toast('🎉 Unlocked '+PLACES[i].name+'!');});
  }else if(mType==='ranks'){
   $('mTitle').textContent='🏆 Leaderboard';tabs(['🐋 Biggest Catch','💰 Top Earners','📖 Most Fish Found']);
-  if(!S.name){body.innerHTML=`<div style="text-align:center;padding:20px"><p style="margin-bottom:12px">Pick a name to join the leaderboard:</p><input class="name" id="lbName" maxlength="16" placeholder="Your name"><br><br><button class="btn" id="lbSave">Save</button></div>`;
-   $('lbSave').onclick=()=>{const v=cleanName($('lbName').value);if(!v)return;S.name=v;save();pushScore();renderModal();};return;}
   body.innerHTML='<p style="opacity:.7">Loading…</p>';const tab=mTab;
   fetchScores(tab).then(rows=>{if(mType!=='ranks'||mTab!==tab)return;
-   const online=!!rows;if(!rows)rows=[{id:S.id,name:S.name,best_weight:S.best.w,best_fish:S.best.fish,coins_earned:S.earned,fish_found:totalFound()}];
+   const online=!!rows;if(!rows)rows=[{name:user,best_weight:S.best.w,best_fish:S.best.fish,coins_earned:S.earned,fish_found:totalFound()}];
    const val=r=>tab===0?(r.best_weight?`${fmtW(+r.best_weight)} <span style="opacity:.6">${esc(r.best_fish||'')}</span>`:'—'):tab===1?'🪙 '+fmt(r.coins_earned||0):(r.fish_found||0)+'/28';
-   body.innerHTML=(online?'':'<p style="opacity:.7;margin-bottom:8px">🌐 Online leaderboard isn\'t connected yet, so this shows just you.</p>')+
+   body.innerHTML=(online?'':'<p style="opacity:.7;margin-bottom:8px">🌐 Can\'t reach the online leaderboard right now, so this shows just you.</p>')+
     '<table class="lb"><tr><th>#</th><th>Player</th><th>'+['Biggest Catch','Coins Earned','Fish Found'][tab]+'</th></tr>'+
-    rows.map((r,i)=>`<tr class="${r.id===S.id?'me':''}"><td>${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td><td>${esc(r.name)}</td><td>${val(r)}</td></tr>`).join('')+'</table>';});
+    rows.map((r,i)=>`<tr class="${String(r.name).toLowerCase()===String(user).toLowerCase()?'me':''}"><td>${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td><td>${esc(r.name)}</td><td>${val(r)}</td></tr>`).join('')+'</table>';});
  }
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -628,16 +648,8 @@ function travel(i){S.place=i;save();B.x=0;B.z=0;B.h=0;B.v=0;buildScenery(i);refr
 
 // ---------- Leaderboard ----------
 async function fetchScores(tab){
- if(!LB_URL)return null;
- const ord=['best_weight','coins_earned','fish_found'][tab];
- try{const r=await fetch(`${LB_URL}/rest/v1/reelrush_players?select=id,name,best_weight,best_fish,coins_earned,fish_found&order=${ord}.desc&limit=25`,{headers:{apikey:LB_KEY,Authorization:'Bearer '+LB_KEY}});
-  if(!r.ok)return null;return await r.json();}catch(e){return null;}
-}
-let pushT=null;
-function pushScore(){
- if(!LB_URL||!S.name)return;clearTimeout(pushT);
- pushT=setTimeout(()=>{fetch(`${LB_URL}/rest/v1/reelrush_players?on_conflict=id`,{method:'POST',headers:{apikey:LB_KEY,Authorization:'Bearer '+LB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
-  body:JSON.stringify({id:S.id,name:S.name,best_weight:S.best.w,best_fish:S.best.fish,coins_earned:Math.floor(S.earned),fish_found:totalFound()})}).catch(()=>{});},600);
+ if(cloud)pushNow();
+ try{const rows=await rpc('rr_top',{p_kind:['weight','coins','found'][tab]});return Array.isArray(rows)?rows:null;}catch(e){return null;}
 }
 
 // ---------- Minimap ----------
@@ -655,10 +667,50 @@ function drawMap(){
 }
 
 // ---------- Start ----------
-$('nameIn').value=S.name||'';
-$('playBtn').onclick=()=>{audio();const v=cleanName($('nameIn').value);if(v){S.name=v;save();pushScore();}
+const lu=$('lu'),lp=$('lp'),lm=$('lmsg');
+lu.value=lsGet('rr_last')||lsGet('hr_last')||'';setTimeout(()=>{try{(lu.value?lp:lu).focus()}catch(e){}},300);
+function lmsg(t,ok){lm.textContent=t||'';lm.className=ok?'ok':'';}
+let busy=false;
+async function doLogin(){
+ if(busy)return;audio();const name=lu.value.trim(),p=lp.value.trim();
+ if(!/^[A-Za-z0-9_]{3,16}$/.test(name)){lmsg('Username: 3 to 16 letters, numbers or _');lu.focus();return;}
+ if(!/^\d{4,6}$/.test(p)){lmsg('PIN must be 4 to 6 digits');lp.focus();return;}
+ busy=true;$('playBtn').disabled=true;lmsg('Signing in…',true);
+ let res=null,net=false;try{res=await rpc('rr_login',{p_name:name,p_pin:p});}catch(e){net=true;}
+ busy=false;$('playBtn').disabled=false;
+ const bad=t=>{lmsg(t);lp.value='';lp.focus();};
+ if(res&&res.ok){
+  user=res.name;pin=p;cloud=true;
+  const local=lsGet('reelrush_u_'+name.toLowerCase());const legacy=res.fishNew?lsGet('reelrush_save_v1'):null;
+  const cands=[norm(res.save)];if(local)cands.push(norm(local));if(legacy)cands.push(norm(legacy));
+  S=cands.reduce((a,b)=>(b.earned||0)>(a.earned||0)?b:a);
+  if(legacy){try{localStorage.removeItem('reelrush_save_v1')}catch(e){}}
+  startGame(res.new?'🎉 Account made! It works in Highway Rush too.':res.fishNew?`🎣 Welcome, ${user}! Time for your first fishing trip.`:`👋 Welcome back, ${user}!`);
+  pushNow();return;}
+ if(res&&res.err==='wrong')return bad('Username taken / wrong PIN');
+ if(res&&res.err==='locked')return bad('Too many wrong PINs. Try again in 10 minutes.');
+ if(res&&res.err==='bad')return bad('Username: 3 to 16 letters, numbers or _. PIN: 4 to 6 digits.');
+ const local=lsGet('reelrush_u_'+name.toLowerCase());
+ if(net&&local){user=name;pin=null;cloud=false;S=norm(local);startGame('📴 Offline: saving on this device only');return;}
+ lmsg("Can't connect right now. Check your internet and try again.");
+}
+function startGame(msg){
+ S.name=user;lsSet('rr_last',user);
+ B.x=0;B.z=0;B.h=0;B.v=0;buildScenery(S.place);refreshHUD();
+ $('who').innerHTML=`👤 ${esc(user)}${cloud?'':' (offline)'} <button id="outBtn">Log out</button>`;
+ $('outBtn').onclick=logout;
  $('start').classList.add('hidden');G.st='idle';setHint(IDLE_HINT());SND.buy();
- if(S.tut)toast(TOUCH?'🕹️ Use the stick to drive. Cast near fish shadows!':'🕹️ Drive with WASD or arrows. Cast near fish shadows!',4);};
+ toast(msg,3);
+ if(S.tut)setTimeout(()=>toast(TOUCH?'🕹️ Use the stick to drive. Cast near fish shadows!':'🕹️ Drive with WASD or arrows. Cast near fish shadows!',4),3200);
+}
+function logout(){
+ if(G.st!=='idle'&&G.st!=='waiting'){toast('🎣 Finish this catch first!');return;}
+ if(G.st==='waiting')reelInEarly();
+ pushNow(true);user=null;pin=null;cloud=false;S=FRESH();refreshHUD();
+ G.st='title';el.modal.classList.add('hidden');$('start').classList.remove('hidden');lp.value='';lmsg('');lp.focus();
+}
+$('playBtn').onclick=doLogin;
+for(const i of[lu,lp])i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doLogin();}});
 
 // ---------- Loop ----------
 const tmp=new V3(),tip=new V3(),look=new V3();
