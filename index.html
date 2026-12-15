@@ -215,10 +215,11 @@ const BAITS=[
  {n:'Legend Lure',cost:10000,bite:.45,luck:1.3,d:'Legendaries can\'t resist'}
 ];
 const COOLERS=[
- {n:'Bucket',cost:0,cap:5,d:'Holds 5 fish'},
- {n:'Small Cooler',cost:120,cap:10,d:'Holds 10 fish'},
- {n:'Big Cooler',cost:700,cap:20,d:'Holds 20 fish'},
- {n:'Mega Cooler',cost:2500,cap:40,d:'Holds 40 fish'}
+ {n:'Bucket',cost:0,cap:5,mult:1,d:'Just a bucket. No bonus.'},
+ {n:'Small Cooler',cost:120,cap:10,mult:1.1,d:'Keeps fish fresh: +10% sell price'},
+ {n:'Big Cooler',cost:700,cap:20,mult:1.25,d:'Icy cold: +25% sell price'},
+ {n:'Mega Cooler',cost:2500,cap:40,mult:1.5,d:'Top quality: +50% sell price'},
+ {n:'Golden Cooler',cost:9000,cap:60,mult:2,d:'Fish stay perfect: DOUBLE sell price'}
 ];
 const BOSS_COOLDOWN=3*60*1000;
 
@@ -226,7 +227,7 @@ const BOSS_COOLDOWN=3*60*1000;
 const FRESH=()=>({coins:0,earned:0,rod:0,bait:0,cool:0,place:0,unlocked:[true,false,false,false],book:{},cooler:[],name:'',best:{w:0,fish:''},mute:false,tut:true,bosses:{},bossNext:{}});
 function norm(s){const o=Object.assign(FRESH(),s||{});if(!Array.isArray(o.unlocked)||o.unlocked.length<4)o.unlocked=[true,false,false,false];o.unlocked[0]=true;
  for(const k of['book','bosses','bossNext'])if(!o[k]||typeof o[k]!=='object')o[k]={};if(!Array.isArray(o.cooler))o.cooler=[];if(!o.best||typeof o.best!=='object')o.best={w:0,fish:''};
- o.place=Math.max(0,Math.min(3,o.place|0));if(!o.unlocked[o.place])o.place=0;return o;}
+ o.cool=Math.max(0,Math.min(COOLERS.length-1,o.cool|0));o.rod=Math.max(0,Math.min(RODS.length-1,o.rod|0));o.bait=Math.max(0,Math.min(BAITS.length-1,o.bait|0));o.place=Math.max(0,Math.min(3,o.place|0));if(!o.unlocked[o.place])o.place=0;return o;}
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let S=FRESH(),user=null,pin=null,cloud=false,pushT=null;
@@ -477,13 +478,14 @@ const fmtW=w=>w<1?w.toFixed(2)+' lb':w<100?w.toFixed(1)+' lb':Math.round(w).toLo
 const fmt=n=>Math.floor(n).toLocaleString();
 function fishSVG(c,w,sil){const hex='#'+c.toString(16).padStart(6,'0');const fill=sil?'#14222f':hex;w=w||110;
  return `<svg viewBox="0 0 120 60" width="${w}" height="${w/2}"><path d="M8 30 Q38 2 78 17 L104 5 L96 30 L104 55 L78 43 Q38 58 8 30Z" fill="${fill}" stroke="rgba(0,0,0,.4)" stroke-width="2"/>${sil?'<text x="52" y="38" font-size="22" fill="#4a6070" font-weight="900" text-anchor="middle">?</text>':'<circle cx="24" cy="27" r="4" fill="#111"/><path d="M48 18 Q55 30 48 42" stroke="rgba(255,255,255,.45)" stroke-width="3" fill="none"/><path d="M60 16 Q68 30 60 44" stroke="rgba(0,0,0,.18)" stroke-width="3" fill="none"/>'}</svg>`;}
-function coolerValue(){return S.cooler.reduce((a,f)=>a+f.v,0);}
+function coolerBase(){return S.cooler.reduce((a,f)=>a+f.v,0);}
+function coolerValue(){return Math.round(coolerBase()*COOLERS[S.cool].mult);}
 function refreshHUD(){
  el.coins.textContent='🪙 '+fmt(S.coins);
  el.place.textContent='📍 '+PLACES[S.place].name;
  el.gear.textContent='🎣 '+RODS[S.rod].n+' · 🪱 '+BAITS[S.bait].n;
  el.coolerTxt.textContent='🧊 '+S.cooler.length+'/'+COOLERS[S.cool].cap;
- el.coolerVal.textContent='worth 🪙 '+fmt(coolerValue());
+ el.coolerVal.textContent='worth 🪙 '+fmt(coolerValue())+(COOLERS[S.cool].mult>1?` (×${COOLERS[S.cool].mult})`:'');
  $('sellBtn').disabled=!S.cooler.length;
  $('muteBtn').textContent=S.mute?'🔇':'🔊';
 }
@@ -579,8 +581,8 @@ function showCard(){
 $('cardOk').onclick=()=>{el.card.classList.add('hidden');G.st='idle';setHint(S.cooler.length>=cap()?'Cooler full! Hit SELL.':IDLE_HINT());};
 function lose(msg){el.reel.classList.add('hidden');el.mm.classList.remove('hidden');el.bang.classList.add('hidden');G.st='idle';SND.lose();toast(msg);setHint(IDLE_HINT());}
 $('sellBtn').onclick=()=>{
- if(!S.cooler.length)return;audio();const v=coolerValue();const n=S.cooler.length;
- S.coins+=v;S.earned+=v;S.cooler=[];save();refreshHUD();SND.coin();toast(`💰 Sold ${n} fish for 🪙 ${fmt(v)}!`);
+ if(!S.cooler.length)return;audio();const v=coolerValue(),coolerBaseSold=coolerBase();const n=S.cooler.length;
+ S.coins+=v;S.earned+=v;S.cooler=[];save();refreshHUD();SND.coin();const bonus=v-coolerBaseSold;toast(`💰 Sold ${n} fish for 🪙 ${fmt(v)}!`+(bonus>0?` (+${fmt(bonus)} cooler bonus ×${COOLERS[S.cool].mult})`:''),3);
 };
 $('muteBtn').onclick=()=>{S.mute=!S.mute;save();refreshHUD();};
 
@@ -624,7 +626,7 @@ function renderModal(){
   tabs(['🎣 Rods','🪱 Bait','🧊 Coolers']);
   const list=[RODS,BAITS,COOLERS][mTab];const key=['rod','bait','cool'][mTab];
   body.innerHTML='<div class="grid">'+list.map((it,i)=>{const owned=i<=S[key];const eq=i===S[key];
-   let stat=mTab===0?`Catch zone ${Math.round(it.zone*100)}% · Reel ×${it.reel}`:mTab===1?`Bite speed ×${(1/it.bite).toFixed(1)} · Luck +${Math.round(it.luck*100)}%`:`Holds ${it.cap} fish`;
+   let stat=mTab===0?`Catch zone ${Math.round(it.zone*100)}% · Reel ×${it.reel}`:mTab===1?`Bite speed ×${(1/it.bite).toFixed(1)} · Luck +${Math.round(it.luck*100)}%`:`Holds ${it.cap} fish · Sell ×${it.mult}`;
    return `<div class="item ${owned?'owned':''}"><h3>${it.n}</h3><div class="sub">${it.d}</div><div class="sub">${stat}</div>
    ${eq?'<button class="btn gray" disabled>✅ Equipped</button>':owned?'<button class="btn gray" disabled>Owned</button>':`<button class="btn" data-buy="${i}" ${S.coins<it.cost?'disabled':''}>🪙 ${fmt(it.cost)}</button>`}</div>`;}).join('')+'</div>';
   body.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const i=+b.dataset.buy;const it=list[i];if(S.coins<it.cost){SND.nope();return;}
