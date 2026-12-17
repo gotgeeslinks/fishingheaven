@@ -98,6 +98,26 @@ table.lb tr.me{background:rgba(255,216,74,.15)}
 .mlist span{opacity:.7;font-weight:600;font-size:13px}
 #fmsg{min-height:20px;text-align:center;font-weight:800;color:#ff8a8a}
 #fmsg.ok{color:#8ff09b}
+#news{position:fixed;inset:0;z-index:25;background:rgba(0,8,20,.7);display:flex;align-items:center;justify-content:center;padding:12px}
+#news .nbox{position:relative;width:min(640px,96vw);max-height:92vh;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:#0c2238;border:3px solid #ffd84a;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+#news .nx{position:absolute;top:10px;right:10px;z-index:2}
+#news .nhead{padding:22px 20px 18px;text-align:center;background:linear-gradient(135deg,#ff6ab0,#ffb347 35%,#5fd3ff 70%,#7a5cff)}
+#news .ntag{display:inline-block;background:#ff3b6b;color:#fff;font-weight:900;font-size:12px;letter-spacing:2px;padding:4px 10px;border-radius:10px;animation:pulse .5s infinite alternate}
+#news h2{font-size:clamp(28px,7vw,42px);line-height:1.05;margin:8px 0 4px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+#news .nsub{font-weight:800;color:#fff;opacity:.95;text-shadow:0 2px 4px rgba(0,0,0,.4)}
+#news .nbody{overflow-y:auto;padding:14px 16px 4px}
+#news h3{font-size:16px;margin:4px 0 8px}
+.nworlds{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:14px}
+.nworlds div{border-radius:12px;padding:30px 8px 8px;font-weight:900;font-size:13px;text-shadow:0 2px 3px rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.25);position:relative}
+.nworlds span{position:absolute;top:6px;left:8px;font-size:18px}
+.ngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.ngrid div{background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.12);border-radius:12px;padding:10px}
+.ngrid b{display:block;font-size:15px;margin-bottom:2px}
+.ngrid p{font-size:13px;opacity:.8}
+#news .nfoot{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px 14px 16px}
+#news .nfoot .btn{font-size:18px;padding:12px 22px}
+#newsBtn{position:relative}
+#newsBtn.dot::after{content:'';position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:#ff3b6b;border:2px solid #fff}
 #who{font-size:12px;opacity:.85;margin-top:4px;display:flex;gap:8px;align-items:center}
 #who button{pointer-events:auto;cursor:pointer;background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:2px 8px;font:inherit;font-size:11px;font-weight:700}
 input.name{pointer-events:auto;font:inherit;font-size:18px;font-weight:700;padding:10px 14px;border-radius:12px;border:2px solid #7fd4ff;background:rgba(0,0,0,.4);color:#fff;text-align:center;width:240px;user-select:text;-webkit-user-select:text}
@@ -119,6 +139,7 @@ input.name{pointer-events:auto;font:inherit;font-size:18px;font-weight:700;paddi
     <button class="btn blue icon" data-open="book">📖 Book</button>
     <button class="btn blue icon" data-open="ranks">🏆 Ranks</button>
     <button class="btn green icon" data-open="friends" id="friendsBtn">👥 Friends</button>
+    <button class="btn icon" id="newsBtn">🆕 New</button>
     <button class="btn gray icon" id="muteBtn">🔊</button>
     <a id="moreGames" class="btn icon" href="https://gotgeeslinks.github.io/dotgeeslink/" target="_top">🎮 More Games</a>
   </div>
@@ -146,6 +167,18 @@ input.name{pointer-events:auto;font:inherit;font-size:18px;font-weight:700;paddi
   <button class="btn green" id="cardOk">Into the cooler!</button>
 </div>
 
+<div id="news" class="hidden" role="dialog" aria-label="What's new">
+  <div class="nbox">
+    <button class="btn gray icon nx" id="newsX" aria-label="Close">✕</button>
+    <div class="nhead"><div class="ntag">NEW UPDATE</div><h2>The Big Catch Update</h2><div class="nsub">7 new worlds · 110 fish · 7 bosses · tons of new stuff</div></div>
+    <div class="nbody">
+      <h3>🌍 7 new worlds to explore</h3>
+      <div class="nworlds" id="nWorlds"></div>
+      <div class="ngrid" id="nGrid"></div>
+    </div>
+    <div class="nfoot"><button class="btn green" id="newsGo">🎣 Let's fish!</button><button class="btn blue" id="newsMap">🗺️ See the worlds</button></div>
+  </div>
+</div>
 <div id="modal" class="hidden">
   <div class="box panel">
     <div class="mhead"><h2 id="mTitle"></h2><button class="btn gray icon" id="mClose">✕</button></div>
@@ -647,7 +680,7 @@ function pickFish(extra){
 }
 function bossFish(){const P=PLACES[S.place],b=P.boss;const n=Math.random();return {pi:S.place,boss:true,name:b.n,r:4,w:Math.round(b.w[0]+(b.w[1]-b.w[0])*n),v:b.v,color:b.c,wn:n};}
 function down(pid){
- if(G.st==='title'||!el.modal.classList.contains('hidden')||!el.card.classList.contains('hidden'))return;
+ if(G.st==='title'||!el.modal.classList.contains('hidden')||!el.card.classList.contains('hidden')||!$('news').classList.contains('hidden'))return;
  if(G.press)return;audio();G.press=true;G.pid=pid;
  if(G.st==='idle'){
   if(S.cooler.length>=cap()){toast('🧊 Cooler full! Hit SELL to make room.');SND.nope();return;}
@@ -997,6 +1030,26 @@ function drawMap(){
  x.restore();
 }
 
+// ---------- What's new popup ----------
+const NEWS_ID='bigcatch';
+const NEWS_ITEMS=[['🐟',`${TOTAL_FISH} fish`,'3 new fish in every old world, plus 10 in each new one'],['👹','7 new bosses','A boss hides in every new world. Find the ☠️ whirlpool!'],
+ ['⛵','Boats','5 boats, from the Rowboat to the super fast Rocket Boat'],['🎨','Boat paint','11 colors, including Gold and Rainbow. Friends see it too!'],
+ ['🧰','Gadgets','Sonar, Fish Magnet, Golden Hook, Auto-Sell Net and more'],['🎣','More upgrades','New rods, bait and coolers, up to ×3 sell price']];
+const NEWS_EMO={swamp:'🐊',sakura:'🌸',desert:'🏜️',candy:'🍭',haunted:'👻',cave:'💎',sky:'☁️'};
+function showNews(){
+ const hx=c=>'#'+c.toString(16).padStart(6,'0');
+ $('nWorlds').innerHTML=PLACES.slice(4).map(p=>`<div style="background:linear-gradient(${hx(p.sky[0])},${hx(p.water)} 70%,${hx(p.land)})"><span>${NEWS_EMO[p.kind]||'🌊'}</span>${esc(p.name)}</div>`).join('');
+ $('nGrid').innerHTML=NEWS_ITEMS.map(r=>`<div><b>${r[0]} ${r[1]}</b><p>${r[2]}</p></div>`).join('');
+ $('news').classList.remove('hidden');$('newsBtn').classList.remove('dot');
+ if(S.news!==NEWS_ID){S.news=NEWS_ID;save();}
+}
+function hideNews(){$('news').classList.add('hidden');}
+$('newsX').onclick=hideNews;$('newsGo').onclick=hideNews;
+$('newsMap').onclick=()=>{hideNews();if(G.st==='waiting')reelInEarly();if(G.st==='idle')openModal('map',0);};
+$('news').addEventListener('pointerdown',e=>{if(e.target===$('news'))hideNews();});
+$('newsBtn').onclick=()=>{audio();showNews();};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('news').classList.contains('hidden'))hideNews();});
+
 // ---------- Start ----------
 const lu=$('lu'),lp=$('lp'),lm=$('lmsg');
 lu.value=lsGet('rr_last')||lsGet('hr_last')||'';setTimeout(()=>{try{(lu.value?lp:lu).focus()}catch(e){}},300);
@@ -1033,14 +1086,14 @@ function startGame(msg){
  $('start').classList.add('hidden');G.st='idle';setHint(IDLE_HINT());SND.buy();
  toast(msg,3);
  const hc=(location.hash||'').replace('#','').toUpperCase();if(cloud&&/^[A-Z0-9]{5}$/.test(hc)&&!MP.link)setTimeout(()=>mpJoin(hc,false),1200);
-if(S.news!=='bigcatch'){const fresh=!S.earned&&!Object.keys(S.book).length;S.news='bigcatch';save();if(!fresh)setTimeout(()=>{if(G.st==='idle'&&el.modal.classList.contains('hidden'))openModal('news',0);},900);}
+$('newsBtn').classList.toggle('dot',S.news!==NEWS_ID);if(S.news!==NEWS_ID)setTimeout(()=>{if(!user)return;if(G.st==='waiting')reelInEarly();if(G.st==='idle')showNews();},700);
  if(S.tut)setTimeout(()=>toast(TOUCH?'🕹️ Use the stick to drive. Cast near fish shadows!':'🕹️ Drive with WASD or arrows. Cast near fish shadows!',4),3200);
 }
 function logout(){
  if(G.st!=='idle'&&G.st!=='waiting'){toast('🎣 Finish this catch first!');return;}
  if(G.st==='waiting')reelInEarly();
  mpLeave(true);pushNow(true);user=null;pin=null;cloud=false;S=FRESH();refreshHUD();
- G.st='title';el.modal.classList.add('hidden');$('start').classList.remove('hidden');lp.value='';lmsg('');lp.focus();
+ G.st='title';el.modal.classList.add('hidden');hideNews();$('start').classList.remove('hidden');lp.value='';lmsg('');lp.focus();
 }
 $('playBtn').onclick=doLogin;
 for(const i of[lu,lp])i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doLogin();}});
